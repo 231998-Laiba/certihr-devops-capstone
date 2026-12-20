@@ -1,0 +1,9 @@
+% AWS screenshots: each one appears only if the file exists in screenshots/ (.png or .jpg)
+\newcommand{\awsshot}[2]{%
+  \IfFileExists{screenshots/#1.png}{\shot{#1.png}{#2}}{\IfFileExists{screenshots/#1.jpg}{\shot{#1.jpg}{#2}}{}}}
+\awsshot{aws-01-cloudshell-launch}{AWS CloudShell: aws-launch.sh creates the key pair, security group and instance.}
+\awsshot{aws-02-instances}{EC2 instances: certihr-server running (free tier, Ubuntu 24.04) with its public IP.}
+\awsshot{aws-03-security-group}{Security group certihr-sg: inbound rules for ports 22, 80, 443 and 8080.}
+\awsshot{aws-04-live-app}{CertiHR running on the EC2 public IP.}
+\awsshot{aws-05-api-health}{PHP API health check on the EC2 public IP (port 8080).}
+\IfFileExists{aws-terminal.tex}{\input{aws-terminal.tex}}{}

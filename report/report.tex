@@ -72,7 +72,7 @@ Module (20\% each) & What was delivered & Status \\
 1. GitHub \& CI & Monorepo, \texttt{main}/\texttt{develop}/\texttt{feature/*} branches, dataset + data dictionary + preprocessing, \texttt{backend-ci.yml} and \texttt{frontend-ci.yml} (path-filtered, independent, artifacts) & Done \\
 2. Docker \& Compose & 3 Dockerfiles + \texttt{.dockerignore}, multi-stage builds, tags \texttt{v1.0.0} and \texttt{latest}, root \texttt{compose.yaml} with bridge network, volume, \texttt{.env}, one-command start & Done \\
 3. API, CORS, E2E & PHP REST API with CORS, 33 E2E checks (register/login, records, details, inference, result submission), \texttt{integration-e2e.yml} blocks deployment on failure & Done \\
-4. AWS EC2 & Ubuntu 24.04 free-tier instance, SSH key, security group (22, 80, 443, 8080), Docker + Compose, public URL & See Sec.~\ref{sec:aws} \\
+4. AWS EC2 & Ubuntu 24.04 free-tier instance, SSH key, security group (22, 80, 443, 8080), Docker + Compose, public URL \url{http://16.178.87.234/} (Sec.~\ref{sec:aws}) & Done \\
 5. Ansible + paper & \texttt{inventory.ini} + idempotent \texttt{install\_monitoring.yml} (curl, htop in all containers); IEEE paper \texttt{paper/main.tex} + \texttt{Journal\_Manuscript.pdf} & Done \\
 \bottomrule
 \end{tabularx}

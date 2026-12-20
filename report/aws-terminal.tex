@@ -1,0 +1,42 @@
+\subsection*{Evidence from the EC2 server (real output)}
+Instance \texttt{i-079d2e55956537012}, type \texttt{t3.small} (free-tier eligible), region \texttt{ap-southeast-2} (Sydney), Ubuntu 24.04.5 LTS, Docker 29.10.2, Docker Compose v5.8.1.
+\begin{lstlisting}
+$ docker compose ps   (on EC2)
+NAME                   IMAGE                        STATUS
+certihr-backend-php    certihr/backend-php:v1.0.0   Up 5 minutes (healthy)
+certihr-frontend       certihr/frontend:v1.0.0      Up 5 minutes (healthy)
+certihr-ml-service     certihr/ml-service:v1.0.0    Up 6 minutes (healthy)
+
+$ curl http://16.178.87.234:8080/api/health
+{
+ "status": "ok",
+ "service": "CertiHR PHP API",
+ "php": "8.3.38",
+ "database": "ok",
+ "ml_service": {
+  "champion": "Logistic Regression",
+  "inputs": 30,
+  "model_version": "20261220170113",
+  "service": "certihr-ml-service",
+  "status": "ok"
+ },
+ "version": "v1.0.0"
+}
+\end{lstlisting}
+End-to-end tests run from the developer PC against the public IP:
+\begin{lstlisting}
+Testing http://16.178.87.234 (website) and http://16.178.87.234:8080 (PHP API)
+...
+33 passed, 0 failed
+\end{lstlisting}
+Ansible on the EC2 server (two runs, idempotent):
+\begin{lstlisting}
+### ansible run 1
+certihr-backend-php        : ok=4    changed=1    failed=0    
+certihr-frontend           : ok=4    changed=1    failed=0    
+certihr-ml-service         : ok=4    changed=1    failed=0    
+### ansible run 2
+certihr-backend-php        : ok=4    changed=0    failed=0    
+certihr-frontend           : ok=4    changed=0    failed=0    
+certihr-ml-service         : ok=4    changed=0    failed=0    
+\end{lstlisting}
