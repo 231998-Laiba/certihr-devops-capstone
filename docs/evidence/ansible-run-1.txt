@@ -1,0 +1,34 @@
+
+PLAY [Install and verify monitoring tools in all CertiHR containers] ***********
+
+TASK [Find the package manager of the container (apt on Debian, apk on Alpine)] ***
+ok: [certihr-frontend]
+ok: [certihr-backend-php]
+ok: [certihr-ml-service]
+
+TASK [Install curl and htop only if they are missing] **************************
+changed: [certihr-frontend]
+changed: [certihr-backend-php]
+changed: [certihr-ml-service]
+
+TASK [Verify that both tools work] *********************************************
+ok: [certihr-frontend]
+ok: [certihr-backend-php]
+ok: [certihr-ml-service]
+
+TASK [Show the installed versions] *********************************************
+ok: [certihr-frontend] => {
+    "msg": "certihr-frontend (apk): curl 8.12.1 (x86_64-alpine-linux-musl) libcurl/8.12.1 OpenSSL/3.3.3 zlib/1.3.1 brotli/1.1.0 zstd/1.5.6 c-ares/1.34.5 libidn2/2.3.7 libpsl/0.21.5 nghttp2/1.64.0 | htop 3.3.0"
+}
+ok: [certihr-backend-php] => {
+    "msg": "certihr-backend-php (apt): curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.9 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10 | htop 3.4.1"
+}
+ok: [certihr-ml-service] => {
+    "msg": "certihr-ml-service (apt): curl 8.14.1 (x86_64-pc-linux-gnu) libcurl/8.14.1 OpenSSL/3.5.9 zlib/1.3.1 brotli/1.1.0 zstd/1.5.7 libidn2/2.3.8 libpsl/0.21.2 libssh2/1.11.1 nghttp2/1.64.0 nghttp3/1.8.0 librtmp/2.3 OpenLDAP/2.6.10 | htop 3.4.1"
+}
+
+PLAY RECAP *********************************************************************
+certihr-backend-php        : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+certihr-frontend           : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+certihr-ml-service         : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+
