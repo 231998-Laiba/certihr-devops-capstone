@@ -1,0 +1,38 @@
+# Installs and verifies the diagnostic tools curl and htop in EVERY running CertiHR container.
+#   Run:  ansible-playbook -i inventory.ini install_monitoring.yml
+# Idempotent: the first run installs the tools (changed), every later run only checks them (ok, changed=0).
+- name: Install and verify monitoring tools in all CertiHR containers
+  hosts: certihr_containers
+  gather_facts: false                 # containers have no Python, so skip fact gathering
+  vars:
+    packages: "curl htop"             # the standard diagnostic packages we want everywhere
+
+  tasks:
+    - name: Find the package manager of the container (apt on Debian, apk on Alpine)
+      ansible.builtin.raw: "command -v apt-get >/dev/null 2>&1 && echo apt || echo apk"
+      register: pkg_manager
+      changed_when: false             # only reads information, never changes anything
+
+    - name: Install curl and htop only if they are missing
+      ansible.builtin.raw: |
+        missing=""
+        for p in {{ packages }}; do command -v "$p" >/dev/null 2>&1 || missing="$missing $p"; done
+        if [ -z "$missing" ]; then echo "ALREADY_INSTALLED"; exit 0; fi
+        if [ "{{ pkg_manager.stdout | trim }}" = "apt" ]; then
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $missing >/dev/null
+        else
+          apk add --no-cache $missing >/dev/null
+        fi
+        echo "INSTALLED:$missing"
+      register: install_result
+      changed_when: "'INSTALLED:' in install_result.stdout"   # "changed" only when something was installed
+
+    - name: Verify that both tools work
+      ansible.builtin.raw: "curl --version | head -n 1 && htop --version | head -n 1"
+      register: verify_result
+      changed_when: false
+      failed_when: verify_result.rc != 0    # the playbook fails if a tool is missing or broken
+
+    - name: Show the installed versions
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }} ({{ pkg_manager.stdout | trim }}): {{ verify_result.stdout_lines | join(' | ') }}"

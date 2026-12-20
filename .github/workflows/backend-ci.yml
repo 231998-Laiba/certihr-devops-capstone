@@ -1,0 +1,66 @@
+# Pipeline 1 of 3: PHP backend CI.
+# Runs ONLY when files in backend-php/ (or this file) change, so a frontend change never triggers it
+# and a backend failure is reported on its own (failure isolation).
+name: backend-ci
+
+on:
+  push:
+    branches: [main, develop, "feature/**"]
+    paths: ["backend-php/**", ".github/workflows/backend-ci.yml"]
+  pull_request:
+    branches: [main, develop]
+    paths: ["backend-php/**", ".github/workflows/backend-ci.yml"]
+
+jobs:
+  php:
+    name: PHP lint, PHPStan and PHPUnit
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend-php          # every command runs inside the backend folder
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up PHP 8.3 with Composer and the SQLite extension
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Cache Composer packages (faster repeat runs)
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('backend-php/composer.lock') }}
+
+      - name: Install dependencies (composer install)
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Syntax check every PHP file (php -l)
+        run: find src public tests -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Static analysis (PHPStan)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+
+      - name: Unit and route tests (PHPUnit)
+        run: vendor/bin/phpunit
+
+      - name: Archive build artifacts (test report + production package)
+        if: always()                            # keep the test report even when tests fail
+        run: |
+          composer install --no-dev --no-interaction --no-progress --classmap-authoritative
+          mkdir -p build
+          tar -czf build/backend-php-${{ github.sha }}.tar.gz src public seed vendor composer.json composer.lock
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-php-build
+          path: |
+            backend-php/build/phpunit-junit.xml
+            backend-php/build/backend-php-*.tar.gz
+          retention-days: 14

@@ -1,0 +1,7 @@
+# Files Docker must NOT copy into the frontend image
+node_modules/
+dist/
+.angular/
+coverage/
+.env
+*.log
