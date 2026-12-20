@@ -1,0 +1,441 @@
+% CertiHR research manuscript -- IEEE conference template (IEEEtran), ready for Overleaf.
+% Overleaf: New Project -> Upload Project -> upload the "paper" folder as a .zip -> Recompile.
+% Compiler: pdfLaTeX (default). Main document: main.tex.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{cite}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\input{figures/drawio-style.tex}   % draw.io colours and box styles for all diagrams
+
+% ---- values that are filled in after the AWS deployment ----
+\newcommand{\awsurl}{\texttt{http://<EC2-public-IP>/}}
+\newcommand{\repourl}{\url{https://github.com/231998-Laiba/certihr-devops-capstone}}
+
+\begin{document}
+
+\title{CertiHR: Predicting Employee Attrition and Planning the Retention Budget with a Keep-or-Replace Model, Delivered through an Automated DevOps Pipeline}
+
+\author{\IEEEauthorblockN{Laiba}
+\IEEEauthorblockA{\textit{DevOps Lab, Semester VII} \\
+\textit{Department of Computer Science}\\
+Student ID: 231998}}
+
+\maketitle
+
+\begin{abstract}
+Employees who leave cost a company money, because someone new must be hired and trained.
+Most machine-learning studies on employee attrition stop after predicting \emph{who} may leave.
+This paper presents CertiHR, a web application that also answers the next question an HR team asks:
+\emph{how much budget do we need next year?}
+We train four models on the public IBM HR Analytics dataset (1,470 employees) with an 80/20 split and
+choose the champion with a written rule that rejects over-fitted models.
+Logistic Regression wins with 86.7\% test accuracy, a ROC-AUC of 0.822 and a train--test gap of only
+4.5 points.
+Its probabilities feed our novelty, the \emph{Keep-or-Replace Budget Planner}, which splits the budget
+into retention packages (Pot~1) and a hiring reserve (Pot~2) that is large enough in 90\% of years.
+On the 294 test employees the reserve covered the real replacement cost, and the plan was cheaper than
+doing nothing.
+The system is built from three containers (Angular, PHP and Python), tested by three GitHub Actions
+pipelines and an end-to-end test suite, deployed on AWS EC2 and configured with Ansible, so every result
+can be reproduced with one command.
+\end{abstract}
+
+\begin{IEEEkeywords}
+employee attrition, machine learning, budget planning, DevOps, Docker, CI/CD, AWS, Ansible
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+When an employee resigns, the company pays for job adverts, interviews, training and lost work.
+In our dataset we assume this costs 50\% of a year's salary for junior staff and up to 100\% for senior staff.
+HR teams therefore want to know early who may leave and what to do about it.
+
+Earlier studies on the IBM HR dataset compare classifiers and report accuracy
+\cite{alduayj2018,fallucchi2020}. Our baseline study, Pratama \emph{et al.} \cite{pratama2024}, adds
+risk management to the prediction. However, a list of ``high-risk'' people does not tell a manager how much money to
+request. Two simple questions are left open:
+(1) for which employees is a retention package worth its price, and
+(2) how big must the hiring reserve be for the people who will still leave?
+
+\textbf{Contributions.}
+\begin{itemize}
+  \item A leakage-free training pipeline with a written model-selection rule and four quality gates
+        that stop an over-fitted model from being released.
+  \item The \emph{Keep-or-Replace Budget Planner}: a two-pot budget that uses the model's probabilities,
+        simple statistics and a greedy search to find the smallest total budget.
+  \item A complete, reproducible DevOps delivery: path-filtered CI, Docker images, Docker Compose,
+        end-to-end tests that block deployment, AWS EC2 hosting and Ansible configuration.
+\end{itemize}
+
+% =====================================================================
+\section{Related Work}
+\textbf{Attrition prediction.} Alduayj and Rajpoot \cite{alduayj2018} and Fallucchi \emph{et al.}
+\cite{fallucchi2020} trained several classifiers on the IBM data and found that simple models such as
+Logistic Regression perform well. Pratama \emph{et al.} \cite{pratama2024} link the prediction to risk
+levels for HR action. None of these works turns the predictions into a budget.
+
+\textbf{Reliable evaluation.} Kaufman \emph{et al.} \cite{kaufman2012leakage} show how information from
+the test data can ``leak'' into training and make results look better than they are. We follow their
+advice and fit every preprocessing step on the training folds only. Model choice uses $k$-fold
+cross-validation \cite{kohavi1995}.
+
+\textbf{DevOps.} Continuous delivery \cite{humble2010} means that every change is built, tested and
+deployed automatically. Containers \cite{merkel2014} make the software run the same way on a laptop,
+on the CI server and in the cloud. CertiHR applies both ideas to a machine-learning application.
+
+% =====================================================================
+\section{Dataset and Preprocessing}
+We use the IBM HR Analytics Employee Attrition \& Performance dataset \cite{ibmhr}.
+It has 1,470 employees and 35 columns. 237 employees left (16.1\%) and 1,233 stayed.
+There are no missing values and no duplicate rows.
+
+\textbf{Cleaning.} Three columns have the same value for everyone (\texttt{EmployeeCount},
+\texttt{Over18}, \texttt{StandardHours}) and one is only an ID (\texttt{EmployeeNumber}).
+We drop them, so \textbf{30 input features} remain (23 numbers and 7 categories).
+
+\textbf{Feature engineering.} We add seven easy-to-explain features (Table~\ref{tab:features}).
+They are computed for each row separately, so they cannot leak information between employees.
+
+\begin{table}[t]
+\caption{Engineered features}
+\label{tab:features}
+\centering\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Feature & Formula \\
+\midrule
+TenureRatio       & YearsAtCompany / (TotalWorkingYears + 1) \\
+PromotionGap      & YearsSinceLastPromotion / (YearsAtCompany + 1) \\
+IncomePerLevel    & MonthlyIncome / JobLevel \\
+SatisfactionIndex & mean of the 5 survey scores (1--4) \\
+JobHopRate        & NumCompaniesWorked / (TotalWorkingYears + 1) \\
+ManagerStability  & YearsWithCurrManager / (YearsAtCompany + 1) \\
+LogIncome         & $\log$(MonthlyIncome) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Valid ranges.} The API rejects any input outside the ranges allowed for the dataset, for example
+Age 18--60, MonthlyIncome 1,009--19,999, JobLevel 1--5, survey scores 1--4 and YearsAtCompany 0--40
+(Table~\ref{tab:ranges}). Categories must be one of the values seen in the data.
+
+\begin{table}[t]
+\caption{Ranges of the main numeric inputs in the dataset}
+\label{tab:ranges}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lr|lr@{}}
+\toprule
+Feature & Range & Feature & Range \\
+\midrule
+Age               & 18--60   & YearsAtCompany          & 0--40 \\
+MonthlyIncome     & 1009--19999 & TotalWorkingYears    & 0--40 \\
+DistanceFromHome  & 1--29    & YearsInCurrentRole      & 0--18 \\
+NumCompaniesWorked& 0--9     & YearsSinceLastPromotion & 0--15 \\
+PercentSalaryHike & 11--25   & YearsWithCurrManager    & 0--17 \\
+JobLevel          & 1--5     & Survey scores (5)       & 1--4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Split and scaling.} The data is split \textbf{80/20} (1,176 training and 294 test rows),
+stratified so both parts keep the 16\% leaver rate, with a fixed seed of 42.
+Numbers are standardised and categories are one-hot encoded, giving 58 model inputs. Both steps are
+part of a scikit-learn pipeline \cite{sklearn}, so they are learned from the training folds only.
+
+% =====================================================================
+\section{Method}
+
+\subsection{Models and selection rule}
+We train Logistic Regression (LR), a Decision Tree (DT), a Random Forest (RF) \cite{breiman2001rf} and
+Gradient Boosting (GB) \cite{friedman2001}. Each one uses a small grid search with 5-fold stratified
+cross-validation (CV) on the training split. Fig.~\ref{fig:ml} shows the pipeline.
+
+\begin{figure}[t]
+\centering
+\resizebox{\columnwidth}{!}{\input{figures/mlpipeline.tex}}
+\caption{Machine-learning pipeline. The test set is used only once, at the end.}
+\label{fig:ml}
+\end{figure}
+
+A model is \emph{eligible} if (a) its CV ROC-AUC is within one standard error of the best model,
+(b) its CV accuracy is at least 75\% and above the majority baseline, and (c) the gap between
+training and validation accuracy is at most 5 points. Among eligible models we choose the
+\emph{simplest} one (LR $<$ DT $<$ RF $<$ GB). The test set is never used for this choice.
+
+\subsection{How over-fitting is avoided}
+\begin{itemize}
+  \item The test set is kept aside and used once, after the champion is chosen.
+  \item Scaling and encoding are fitted inside each CV fold (no leakage \cite{kaufman2012leakage}).
+  \item The tree models are limited (maximum depth, minimum leaf size) and LR uses regularisation.
+  \item Rule (c) rejects any model whose training accuracy is much higher than its validation accuracy.
+  \item Before release, four \emph{quality gates} must pass: test accuracy $\geq$ 75\%, train--test gap
+        $\leq$ 5 points, accuracy above the majority baseline, and predicted leaver count within 25\%
+        of the real count.
+\end{itemize}
+
+\subsection{Keep-or-Replace Budget Planner (novelty)}
+For employee $i$ the model gives a chance of leaving $p_i$. Let $s_i$ be the annual salary.
+The replacement cost is $R_i = a_{\ell}\, s_i$, where $a_{\ell}$ depends on the job level
+(0.5 for levels 1--2, 0.75 for level 3, 1.0 for levels 4--5).
+A retention package costs $k_i = 0.10\, s_i$ and lowers the chance of leaving from $p_i$ to
+$p_i(1-e)$, with effectiveness $e = 0.30$. All four values can be changed by HR in the app.
+
+\textbf{Pot 1 -- Keep.} A package is worth buying only if the loss it prevents is larger than its price:
+\begin{equation}
+  v_i = p_i\, e\, R_i - k_i > 0 .
+\end{equation}
+
+\textbf{Pot 2 -- Replace.} Whether each person leaves is a yes/no event, so the total replacement cost
+$C=\sum_i R_i X_i$ with $X_i\sim\text{Bernoulli}(p_i)$ has
+\begin{equation}
+  \mu = \sum_i p_i R_i , \qquad \sigma = \sqrt{\textstyle\sum_i p_i(1-p_i)R_i^2 } .
+\end{equation}
+Because $C$ is a sum of many independent events, it is close to a normal curve. The reserve that is
+enough in a chosen share of years is
+\begin{equation}
+  \text{Reserve} = \mu + z\,\sigma , \qquad z = 1.2816 \text{ for } 90\% .
+\end{equation}
+A 10{,}000-run Monte-Carlo simulation is used to check this formula.
+
+\textbf{Search.} The planner adds packages one by one, best value first, and recalculates the reserve
+with the lowered probabilities. It keeps the split with the smallest total
+$\text{Pot 1} + \text{Pot 2}$ (Fig.~\ref{fig:planner}). If packages do not pay for themselves, it buys
+none and honestly recommends the reserve only.
+
+\begin{figure}[t]
+\centering
+\resizebox{0.78\columnwidth}{!}{\input{figures/planner.tex}}
+\caption{Keep-or-Replace Budget Planner: two pots, one smallest total.}
+\label{fig:planner}
+\end{figure}
+
+% =====================================================================
+\section{System Architecture, DevOps Pipeline \& Reproducibility}
+
+\subsection{Architecture}
+CertiHR runs as three Docker containers on one private bridge network (Fig.~\ref{fig:arch}).
+The \textbf{frontend} container (Nginx + Angular) serves the web app and forwards \texttt{/api}
+requests. The \textbf{backend-php} container (PHP 8.3) provides the REST API: sign-up and login with
+hashed passwords and expiring tokens, employee records, input validation, the budget planner and a
+SQLite database stored on a Docker volume. The \textbf{ml-service} container (Python, Flask,
+scikit-learn) loads the trained pipeline and returns probabilities and explanations. It has no public port.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.85\textwidth}{!}{\input{figures/architecture.tex}}
+\caption{System architecture: three containers in one Docker Compose project.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Source control and CI/CD}
+The code lives in one GitHub repository (\repourl) with a \texttt{main} branch for releases, a
+\texttt{develop} branch for integration and \texttt{feature/*} branches for each part.
+Three GitHub Actions workflows test every change (Fig.~\ref{fig:pipeline}, Table~\ref{tab:ci}).
+The two CI workflows are \emph{path-filtered}, so a frontend error never marks the backend as failed.
+The integration workflow builds all containers, runs the end-to-end (E2E) tests and Ansible, and only
+then allows the deployment job to run.
+
+\begin{figure*}[t]
+\centering
+\resizebox{0.9\textwidth}{!}{\input{figures/pipeline.tex}}
+\caption{DevOps pipeline: independent CI for each part, then a combined quality gate before AWS deployment.}
+\label{fig:pipeline}
+\end{figure*}
+
+\begin{table}[t]
+\caption{GitHub Actions workflows}
+\label{tab:ci}
+\centering\footnotesize
+\begin{tabular}{@{}p{2.1cm}p{5.8cm}@{}}
+\toprule
+Workflow & Steps \\
+\midrule
+backend-ci      & Composer install, \texttt{php -l}, PHPStan (level 5), PHPUnit, upload test report and package \\
+frontend-ci     & \texttt{npm ci}, ESLint, type check, unit tests, production build, upload bundle \\
+integration-e2e & ML tests, \texttt{docker compose up --build}, wait for healthy, 33 E2E checks, Ansible twice, deploy to EC2 only if all pass \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Containers}
+Each part has its own Dockerfile and \texttt{.dockerignore}. The PHP and Angular images use multi-stage
+builds, so build tools are not shipped. All images are tagged with the semantic version
+\texttt{v1.0.0} and with \texttt{latest}. A single \texttt{compose.yaml} defines the network, the
+volume, the ports and health checks, and reads its settings from a \texttt{.env} file.
+The whole platform starts with one command: \texttt{docker compose up -d --build}.
+
+\subsection{End-to-end tests}
+A Python script tests the running system through its public ports: health of all services, CORS,
+sign-up and login (also with a wrong password, a duplicate e-mail and invalid input), listing and
+filtering records, record details, a prediction with explanation, saving and listing results, creating
+and deleting a record, the budget planner (it must match the Python numbers within \$1) and logout.
+Any failed check stops the pipeline and blocks deployment.
+
+\subsection{Cloud deployment and configuration}
+The stack runs on an AWS EC2 instance (Ubuntu 24.04, free tier) with Docker and Docker Compose.
+The security group opens only port 22 (SSH, own IP), 80/443 (web) and 8080 (API). The app is
+available at \awsurl.
+Ansible reaches the three running containers through the \texttt{community.docker.docker} connection.
+Its playbook installs and checks \texttt{curl} and \texttt{htop} in every container. It is
+\emph{idempotent}: the first run reports \texttt{changed=1} for each container, and the second run
+reports \texttt{changed=0}.
+
+\subsection{Reproducibility}
+The dataset, the code, the trained model and its training report are all in the repository.
+Library versions are pinned and training uses a fixed seed. Anyone can reproduce the results with:
+\begin{enumerate}
+  \item \texttt{git clone} the repository and copy \texttt{.env.example} to \texttt{.env};
+  \item \texttt{docker compose up -d --build} and open \texttt{http://localhost/};
+  \item retrain with \texttt{python training/train.py} inside the ML image (about 35\,s), which
+        recreates every number in Section~\ref{sec:results}.
+\end{enumerate}
+
+% =====================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Model performance}
+Table~\ref{tab:models} and Fig.~\ref{fig:acc} compare the four models.
+Only Logistic Regression met all three selection rules, so it became the champion.
+On the untouched test set it reached 86.7\% accuracy (95\% bootstrap interval 82.7--90.8\%), above the
+84.0\% majority baseline, with ROC-AUC 0.822, MCC 0.41 and a Brier score \cite{brier1950} of 0.097.
+The train--test gap is 4.5 points, so the model is \textbf{not over-fitted}.
+All four quality gates passed.
+
+\begin{table}[t]
+\caption{Model comparison (CV on the training split; test on the 20\% hold-out)}
+\label{tab:models}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & CV AUC & CV Acc. & CV gap & Test Acc. & Test AUC \\
+\midrule
+\textbf{LR (champion)} & \textbf{0.846} & \textbf{89.7\%} & 1.7 & \textbf{86.7\%} & \textbf{0.822} \\
+Decision Tree          & 0.725 & 84.4\% & 2.7 & 83.0\% & 0.763 \\
+Random Forest          & 0.819 & 86.5\% & 2.5 & 83.3\% & 0.775 \\
+Gradient Boosting      & 0.831 & 87.8\% & 2.4 & 85.4\% & 0.795 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  ybar, bar width=7pt, width=\columnwidth, height=4.4cm,
+  ymin=70, ymax=95, ylabel={Accuracy (\%)},
+  symbolic x coords={LR,DT,RF,GB}, xtick=data,
+  legend style={at={(0.5,1.03)}, anchor=south, legend columns=2, font=\scriptsize, draw=none},
+  nodes near coords, nodes near coords style={font=\tiny},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize},
+  enlarge x limits=0.18]
+\addplot[fill=dioBlueF, draw=dioBlueB] coordinates {(LR,89.7) (DT,84.4) (RF,86.5) (GB,87.8)};
+\addplot[fill=dioGreenF, draw=dioGreenB] coordinates {(LR,86.7) (DT,83.0) (RF,83.3) (GB,85.4)};
+\legend{CV accuracy, Test accuracy}
+\end{axis}
+\end{tikzpicture}
+\caption{Cross-validation and test accuracy. All models stay above 75\%; LR is best on the test set.}
+\label{fig:acc}
+\end{figure}
+
+\begin{table}[t]
+\caption{Confusion matrix of the champion on the 294 test employees}
+\label{tab:cm}
+\centering\footnotesize
+\begin{tabular}{@{}lcc@{}}
+\toprule
+ & Predicted stay & Predicted leave \\
+\midrule
+Actually stayed (247) & 239 & 8 \\
+Actually left (47)    & 31  & 16 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:cm} shows that the model is careful: few false alarms, but it finds only 34\% of the leavers
+at the 50\% threshold. For budgeting this matters less, because the planner uses the
+\emph{probabilities}. Their sum (43.7) is close to the real number of leavers (47).
+
+\subsection{Budget planner}
+Table~\ref{tab:budget} reports the planner on the test employees with default settings.
+The 90\% reserve (\$1.75M) covered the real replacement cost of the people who actually left (\$1.58M).
+The normal formula and the Monte-Carlo check differ by only 1.0\%.
+A naive reserve that uses one company-wide leave rate would ask for \$3.26M, almost twice as much.
+The plan keeps 14 employees and lowers the total budget below the reserve-only option.
+In the five CV folds the 90\% reserve covered the real cost four times out of five, which fits a 90\% level.
+
+\begin{table}[t]
+\caption{Keep-or-Replace planner on the test set (default settings)}
+\label{tab:budget}
+\centering\footnotesize
+\begin{tabular}{@{}lr@{}}
+\toprule
+Item & Value \\
+\midrule
+Expected replacement cost $\mu$ & \$1,387,479 \\
+90\% reserve $\mu + z\sigma$ / Monte-Carlo & \$1,752,915 / \$1,770,487 \\
+Real replacement cost (actual leavers) & \$1,580,781 (covered) \\
+Naive flat-rate reserve & \$3,255,626 \\
+\midrule
+Pot 1: packages for 14 employees & \$60,251 \\
+Pot 2: reserve after packages & \$1,677,159 \\
+\textbf{Total budget} & \textbf{\$1,737,410} \\
+Doing nothing (reserve only) & \$1,752,915 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=4.2cm,
+  xlabel={Package effectiveness $e$}, ylabel={Saving (\$k)},
+  xtick={0.1,0.2,0.3,0.5}, ymin=0, ymax=120,
+  nodes near coords, point meta=explicit symbolic,
+  nodes near coords style={font=\tiny, anchor=south},
+  tick label style={font=\scriptsize}, label style={font=\scriptsize}]
+\addplot[color=dioOrangeB, mark=*, mark options={fill=dioOrangeF}, line width=0.9pt]
+  coordinates {(0.1,0)[0 kept] (0.2,1.2)[1 kept] (0.3,15.5)[14 kept] (0.5,104.8)[38 kept]};
+\end{axis}
+\end{tikzpicture}
+\caption{Sensitivity: saving compared with ``reserve only''. With weak packages the planner buys none.}
+\label{fig:sens}
+\end{figure}
+
+\subsection{DevOps results}
+All automated checks passed on the final version: 5 ML tests, PHP lint and PHPStan without errors,
+31 PHPUnit tests (124 assertions), ESLint and the type check without problems, 9 frontend unit tests,
+and 33 of 33 E2E checks. The images are 74\,MB (frontend), 664\,MB (ML service) and 713\,MB (backend).
+The Ansible playbook changed each container once and nothing on the second run.
+
+% =====================================================================
+\section{Discussion and Limitations}
+The simplest model won, which makes it easy to explain to HR. The two-pot budget is new compared with
+the baseline \cite{pratama2024}: it turns probabilities into a money figure with a stated confidence.
+There are limits. The IBM data is fictional and small, so the numbers show the method and do not
+describe a real company. Replacement costs and package effectiveness are assumptions, so the app lets
+HR change them. A 90\% reserve can still be too small in one year out of ten. SQLite is enough for one
+server; a larger deployment would use a database server.
+
+\section{Conclusion}
+CertiHR predicts attrition with a model that is accurate (86.7\%) and not over-fitted, and it
+turns the predictions into a clear yearly budget with the Keep-or-Replace planner. The complete DevOps
+pipeline (CI, Docker, Compose, E2E tests, AWS EC2 and Ansible) means that the results can be rebuilt,
+tested and deployed automatically. Future work: test the planner on real company data and add
+fairness checks across groups of employees.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

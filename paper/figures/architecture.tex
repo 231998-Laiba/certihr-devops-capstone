@@ -1,0 +1,18 @@
+% Fig. 1  System architecture (three containers on one Docker bridge network)
+\begin{tikzpicture}[node distance=4mm and 5mm]
+  \node[grey, minimum width=14mm] (user) {Web\\browser};
+  \node[blue,   right=6mm of user, minimum width=19mm] (fe) {\textbf{frontend}\\Nginx + Angular\\port 80};
+  \node[green,  right=6mm of fe,   minimum width=19mm] (be) {\textbf{backend-php}\\PHP 8.3 REST API\\port 8080};
+  \node[orange, right=6mm of be,   minimum width=19mm] (ml) {\textbf{ml-service}\\Python + sklearn\\port 5000 (internal)};
+  \node[yellow, below=6mm of be, minimum width=19mm] (db) {SQLite database\\(volume certihr-data)};
+  \node[purple, below=6mm of ml, minimum width=19mm] (model) {model.joblib\\(trained pipeline)};
+  \begin{scope}[on background layer]
+    \node[group=dioBlueB, fit=(fe)(be)(ml)(db)(model), inner sep=6pt] (net) {};
+  \end{scope}
+  \node[grouplabel=dioBlueB, anchor=south west] at (net.north west) {Docker Compose project ``certihr'' -- bridge network certihr-net};
+  \draw[arr] (user) -- node[lbl, above=1pt] {HTTP} (fe);
+  \draw[arr] (fe) -- node[lbl, above=1pt] {/api} (be);
+  \draw[arr] (be) -- node[lbl, above=1pt] {JSON} (ml);
+  \draw[arr] (be) -- (db);
+  \draw[arr] (model) -- (ml);
+\end{tikzpicture}
