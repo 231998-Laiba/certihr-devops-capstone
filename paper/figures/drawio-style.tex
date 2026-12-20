@@ -1,0 +1,23 @@
+% draw.io look for TikZ: the exact default draw.io colour pairs (fill / border),
+% rounded boxes, Helvetica-like sans-serif text and solid block arrows.
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\definecolor{dioBlueF}{HTML}{DAE8FC}   \definecolor{dioBlueB}{HTML}{6C8EBF}
+\definecolor{dioGreenF}{HTML}{D5E8D4}  \definecolor{dioGreenB}{HTML}{82B366}
+\definecolor{dioOrangeF}{HTML}{FFE6CC} \definecolor{dioOrangeB}{HTML}{D79B00}
+\definecolor{dioYellowF}{HTML}{FFF2CC} \definecolor{dioYellowB}{HTML}{D6B656}
+\definecolor{dioRedF}{HTML}{F8CECC}    \definecolor{dioRedB}{HTML}{B85450}
+\definecolor{dioPurpleF}{HTML}{E1D5E7} \definecolor{dioPurpleB}{HTML}{9673A6}
+\definecolor{dioGreyF}{HTML}{F5F5F5}   \definecolor{dioGreyB}{HTML}{666666}
+\definecolor{dioLine}{HTML}{333333}
+\tikzset{
+  dio/.style 2 args={draw=#2, fill=#1, line width=0.9pt, rounded corners=3pt, align=center,
+                     font=\sffamily\scriptsize, inner sep=3pt, minimum height=7mm},
+  blue/.style={dio={dioBlueF}{dioBlueB}},     green/.style={dio={dioGreenF}{dioGreenB}},
+  orange/.style={dio={dioOrangeF}{dioOrangeB}}, yellow/.style={dio={dioYellowF}{dioYellowB}},
+  red/.style={dio={dioRedF}{dioRedB}},       purple/.style={dio={dioPurpleF}{dioPurpleB}},
+  grey/.style={dio={dioGreyF}{dioGreyB}},
+  group/.style={draw=#1, dashed, line width=0.8pt, rounded corners=5pt, inner sep=5pt},
+  grouplabel/.style={font=\sffamily\scriptsize\bfseries, text=#1},
+  arr/.style={-{Stealth[length=2.2mm]}, line width=0.9pt, draw=dioLine},
+  lbl/.style={font=\sffamily\tiny, fill=white, inner sep=1pt, text=dioLine},
+}

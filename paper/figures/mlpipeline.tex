@@ -1,0 +1,19 @@
+% Fig. 3  Machine-learning pipeline (everything inside the dashed box is fitted on training data only)
+\begin{tikzpicture}[node distance=3mm and 3mm]
+  \node[grey,   minimum width=15mm] (raw) {IBM HR CSV\\1470 x 35};
+  \node[yellow, right=of raw, minimum width=15mm] (val) {Validate\\+ clean};
+  \node[yellow, right=of val, minimum width=15mm] (fe)  {Feature\\engineering\\(+7)};
+  \node[purple, right=of fe,  minimum width=13mm] (split) {80/20\\split};
+  \node[blue,   below=7mm of split, minimum width=15mm] (prep) {Scale +\\one-hot};
+  \node[blue,   left=of prep, minimum width=16mm] (cv) {4 models\\5-fold CV};
+  \node[green,  left=of cv, minimum width=16mm] (sel) {Selection\\rule};
+  \node[red,    left=of sel, minimum width=15mm] (gate) {Quality\\gates};
+  \begin{scope}[on background layer]
+    \node[group=dioBlueB, fit=(prep)(cv)(sel)] (box) {};
+  \end{scope}
+  \node[grouplabel=dioBlueB, anchor=north east, font=\sffamily\tiny\bfseries] at (box.south east) {training split only (1176 rows)};
+  \draw[arr] (raw) -- (val);  \draw[arr] (val) -- (fe);  \draw[arr] (fe) -- (split);
+  \draw[arr] (split) -- node[lbl, right] {train} (prep);
+  \draw[arr] (prep) -- (cv);  \draw[arr] (cv) -- (sel);  \draw[arr] (sel) -- (gate);
+  \draw[arr, dashed] (split.east) -- ++(3mm,0) |- node[lbl, pos=0.75, below] {test (294), used once} ($(gate.south)+(0,-8mm)$) -- (gate.south);
+\end{tikzpicture}
