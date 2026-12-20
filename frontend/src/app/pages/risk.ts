@@ -42,6 +42,8 @@ const GROUPS: { title: string; fields: string[] }[] = [
                       <select [name]="f" [(ngModel)]="rec[f]">@for (v of s.schema[f].values; track v) { <option [value]="v">{{ v }}</option> }</select>
                     } @else {
                       <input type="number" [name]="f" [(ngModel)]="rec[f]" [min]="s.schema[f].min ?? 0" [max]="(s.schema[f].max ?? 99) <= 5 ? (s.schema[f].max ?? null) : null" step="1" />
+                      <!-- valid range taken from the dataset (the PHP API rejects values outside it) -->
+                      <small class="range">Range {{ s.schema[f].min }}–{{ s.schema[f].max }}</small>
                     }
                   </label>
                 }
