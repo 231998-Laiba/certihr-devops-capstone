@@ -1,0 +1,27 @@
+# Secrets and local settings
+.env
+*.pem
+# Dependencies and build output
+node_modules/
+frontend/dist/
+frontend/.angular/
+backend-php/vendor/
+backend-php/build/
+backend-php/data/
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+# LaTeX build files (the final PDF is kept)
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.synctex.gz
+# OS / editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
