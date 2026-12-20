@@ -1,0 +1,15 @@
+% Fig. 4  DevOps pipeline from a git push to the AWS EC2 server
+\begin{tikzpicture}
+  \node[grey,   minimum width=15mm] (dev) at (0,0)    {Developer\\git push};
+  \node[purple, minimum width=17mm] (gh)  at (2.5,0)  {GitHub repo\\main / develop\\feature/*};
+  \node[green,  minimum width=30mm] (bci) at (6.2,1.25) {\textbf{backend-ci.yml}\\Composer, php -l, PHPStan,\\PHPUnit, artifact};
+  \node[blue,   minimum width=30mm] (fci) at (6.2,-1.25) {\textbf{frontend-ci.yml}\\npm ci, lint, unit tests,\\build, artifact};
+  \node[orange, minimum width=30mm] (int) at (6.6,0)  {\textbf{integration-e2e.yml}\\ML tests, compose up, E2E, Ansible};
+  \node[red,    minimum width=16mm] (aws) at (10.4,0) {AWS EC2\\Ubuntu + Docker};
+  \draw[arr] (dev) -- (gh);
+  \draw[arr] (gh.north) |- node[lbl, pos=0.6, above] {only if backend-php/** changed} (bci.west);
+  \draw[arr] (gh.south) |- node[lbl, pos=0.6, below] {only if frontend/** changed} (fci.west);
+  \draw[arr] (gh) -- node[lbl, below=2pt] {push} (int);
+  \draw[arr] (int) -- node[lbl, above=1pt] {all pass} (aws);
+  \node[font=\sffamily\tiny, text=dioRedB, below=1mm of aws, align=center] {deploy is blocked\\if any E2E test fails};
+\end{tikzpicture}

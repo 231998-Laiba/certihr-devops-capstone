@@ -1,0 +1,11 @@
+% Fig. 4  Keep-or-Replace Budget Planner
+\begin{tikzpicture}[node distance=3mm and 4mm]
+  \node[orange, minimum width=22mm] (p) {Risk $p_i$ from the model\\cost $R_i$ from job level};
+  \node[yellow, below=of p, minimum width=22mm] (rank) {Sort people by value\\$p_i\,e\,R_i - k_i$};
+  \node[green, below left=5mm and -6mm of rank, minimum width=20mm] (pot1) {\textbf{Pot 1: Keep}\\packages $\sum k_i$};
+  \node[blue, below right=5mm and -6mm of rank, minimum width=20mm] (pot2) {\textbf{Pot 2: Replace}\\reserve $\mu + z\sigma$};
+  \node[red, below=14mm of rank, minimum width=24mm] (tot) {Total = Pot 1 + Pot 2\\stop at the lowest total};
+  \draw[arr] (p) -- (rank);
+  \draw[arr] (rank) -- (pot1);  \draw[arr] (rank) -- (pot2);
+  \draw[arr] (pot1) -- (tot);   \draw[arr] (pot2) -- (tot);
+\end{tikzpicture}
