@@ -7,7 +7,7 @@ Docker Compose, end-to-end tests, AWS EC2 deployment and Ansible configuration m
 
 > DevOps Lab Semester VII capstone. Everything in this README was run on a real machine, and the
 > outputs are in `docs/evidence/`. The AWS EC2 deployment is the only manual step: it needs your own
-> AWS account (see [section 13](#13-aws-ec2-deployment)).
+> AWS account (see [section 13](#13-aws-ec2-deployment)). Live: http://16.178.87.234/
 
 ---
 
@@ -306,7 +306,9 @@ security group. Then SSH in and run `deploy/ec2-setup.sh`, which installs Docker
 `.env` with the public IP in CORS and starts the stack. Automatic deploys need the
 `EC2_HOST`, `EC2_USER` and `EC2_SSH_KEY` secrets.
 
-**Status: not yet deployed.** It requires your AWS account. Public URL: `http://<EC2_PUBLIC_IP>/` (fill in after deployment).
+**Status: deployed** on 21 Dec 2026: free-tier `t3.small`, Ubuntu 24.04, region ap-southeast-2 (Sydney), created from AWS CloudShell with `deploy/aws-launch.sh`.
+Public URL: **http://16.178.87.234/**, API: http://16.178.87.234:8080/api/health. E2E against the public IP: 33/33. Ansible on EC2: changed=1, then changed=0.
+Cleanup after grading: run `deploy/aws-cleanup.sh` in CloudShell.
 
 ## 14. Ansible configuration management
 
@@ -376,9 +378,9 @@ Real output: `docs/evidence/ansible-run-1.txt` (changed=1 on all 3) and `ansible
 - [x] `compose.yaml` with bridge network, `.env.example`, single-command start
 - [x] REST API with CORS; E2E tests 33/33
 - [x] Ansible inventory + idempotent playbook, real output in `docs/evidence/`
-- [ ] Push to GitHub with `main`, `develop`, `feature/*` branches and check the Actions runs are green
-- [ ] Deploy on AWS EC2, add the public URL and screenshots to `docs/evidence/`
-- [ ] `paper/main.tex` + `paper/Journal_Manuscript.pdf` (Overleaf)
+- [x] Pushed to GitHub with `main`, `develop`, `feature/*` branches; all Actions runs green
+- [x] Deployed on AWS EC2 (http://16.178.87.234/), evidence in `docs/evidence/` and the report
+- [x] `paper/main.tex` + `paper/Journal_Manuscript.pdf` (Overleaf-ready) and `report/report.pdf`
 
 ### Demo script (about 5 minutes)
 

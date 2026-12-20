@@ -1,0 +1,47 @@
+Testing http://16.178.87.234 (website) and http://16.178.87.234:8080 (PHP API)
+
+1. Frontend and service health
+  PASS  website serves the Angular app
+  PASS  PHP API healthy through Nginx
+  PASS  ML service healthy (called by PHP over the Docker network)
+2. CORS between browser origin and PHP API
+  PASS  preflight answered with 204
+  PASS  allowed origin is echoed back
+  PASS  unknown origin is NOT allowed
+3. User registration and login
+  PASS  register returns 201 and a token
+  PASS  same e-mail twice is refused (409)
+  PASS  wrong password is refused (401)
+  PASS  login returns a token
+  PASS  token identifies the user
+  PASS  records are protected without login (401)
+4. Employee records: listing, filtering and details
+  PASS  employee list loads
+  PASS  every employee has a model risk level
+  PASS  filters work (only High-risk Sales)
+  PASS  employee profile has prediction, drivers and budget advice
+  PASS  profile risk equals the training result
+5. Research inference: submit features -> real model prediction
+  PASS  prediction returned
+  PASS  live probability equals sklearn result from training
+  PASS  invalid features are rejected by PHP validation (422)
+6. Result submission and history
+  PASS  assessment saved
+  PASS  saved assessment appears in history
+  PASS  new employee record created
+  PASS  employee record deleted
+7. Retention budget planner (novelty)
+  PASS  plan returned
+  PASS  plan never costs more than doing nothing
+  PASS  chance that the budget is enough is reported
+  PASS  plan for the 294 test employees equals the Python research result
+8. Team analytics, batch scoring and drift
+  PASS  department analytics add up to all employees
+  PASS  batch scored with a drift report
+9. Model performance and DevOps information
+  PASS  training report: accuracy >= 75% and all quality gates passed
+  PASS  system page reports 3 services
+10. Logout
+  PASS  token no longer works after logout
+
+33 passed, 0 failed
