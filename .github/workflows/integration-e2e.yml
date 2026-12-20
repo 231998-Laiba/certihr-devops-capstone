@@ -15,7 +15,7 @@ jobs:
     name: ML service tests (model reproduces training results)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build the ML image
         run: docker build -t certihr/ml-service:ci ml-service
       - name: Run pytest inside the image (same library versions as production)
@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Create .env from the template (no secrets needed for CI)
         run: |
@@ -71,7 +71,7 @@ jobs:
 
       - name: Upload test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: integration-e2e-reports
           path: |

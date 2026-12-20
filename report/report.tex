@@ -1,0 +1,284 @@
+% CertiHR - DevOps Lab Semester VII capstone project report.
+% Overleaf: upload the "report" folder (with screenshots/) and compile with pdfLaTeX.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{graphicx,booktabs,tabularx,xcolor,float,enumitem,array}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz}
+\input{../paper/figures/drawio-style.tex}
+
+\definecolor{navy}{HTML}{0B1F3A}\definecolor{teal}{HTML}{0F9D8A}\definecolor{codebg}{HTML}{F5F7FA}
+\lstset{basicstyle=\ttfamily\scriptsize, backgroundcolor=\color{codebg}, frame=single, rulecolor=\color{gray!40},
+        breaklines=true, columns=fullflexible, keepspaces=true}
+\setlist{nosep, leftmargin=1.4em}
+\newcommand{\shot}[2]{\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{screenshots/#1}\caption{#2}\end{figure}}
+\newcommand{\awsip}{\textit{(EC2 public IP)}}
+\IfFileExists{aws-ip.tex}{\input{aws-ip.tex}}{}
+
+\begin{document}
+
+% ------------------------------------------------------------------ title page
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\color{teal}\large\bfseries DevOps Lab -- Semester VII -- Capstone Project\par}
+\vspace{1cm}
+{\color{navy}\Huge\bfseries CertiHR\par}
+\vspace{0.4cm}
+{\Large Intelligent Employee Retention \& Workforce Decisions\par}
+\vspace{0.4cm}
+{\large Attrition prediction with a Keep-or-Replace budget planner,\\
+delivered with CI/CD, Docker, AWS EC2 and Ansible\par}
+\vspace{2cm}
+\begin{tabular}{rl}
+Student & Laiba (231998)\\
+Course & DevOps Lab, Semester VII\\
+Date & 20 December 2026\\
+Repository & \url{https://github.com/231998-Laiba/certihr-devops-capstone}\\
+Live app & \awsip\\
+\end{tabular}
+\vfill
+\includegraphics[width=0.75\textwidth]{screenshots/01-dashboard.jpg}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ------------------------------------------------------------------
+\section{Introduction}
+When an employee leaves, the company pays to hire and train someone new. CertiHR is a web application
+for HR teams that answers three questions:
+\begin{enumerate}
+  \item \textbf{Who is likely to leave?} A trained machine-learning model gives every employee a chance of leaving.
+  \item \textbf{Why?} The app shows which inputs push that person's risk up.
+  \item \textbf{How much budget do we need next year?} The \emph{Keep-or-Replace Budget Planner} (our novelty)
+        splits the budget into retention packages and a hiring reserve and finds the smallest total.
+\end{enumerate}
+The project is delivered with a complete DevOps toolchain: GitHub with branches, three GitHub Actions
+pipelines, Docker images, Docker Compose, end-to-end tests that block deployment, AWS EC2 hosting and
+Ansible configuration management.
+
+\subsection{Requirements checklist}
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}Xp{1.4cm}@{}}
+\toprule
+Module (20\% each) & What was delivered & Status \\
+\midrule
+1. GitHub \& CI & Monorepo, \texttt{main}/\texttt{develop}/\texttt{feature/*} branches, dataset + data dictionary + preprocessing, \texttt{backend-ci.yml} and \texttt{frontend-ci.yml} (path-filtered, independent, artifacts) & Done \\
+2. Docker \& Compose & 3 Dockerfiles + \texttt{.dockerignore}, multi-stage builds, tags \texttt{v1.0.0} and \texttt{latest}, root \texttt{compose.yaml} with bridge network, volume, \texttt{.env}, one-command start & Done \\
+3. API, CORS, E2E & PHP REST API with CORS, 33 E2E checks (register/login, records, details, inference, result submission), \texttt{integration-e2e.yml} blocks deployment on failure & Done \\
+4. AWS EC2 & Ubuntu 24.04 free-tier instance, SSH key, security group (22, 80, 443, 8080), Docker + Compose, public URL & See Sec.~\ref{sec:aws} \\
+5. Ansible + paper & \texttt{inventory.ini} + idempotent \texttt{install\_monitoring.yml} (curl, htop in all containers); IEEE paper \texttt{paper/main.tex} + \texttt{Journal\_Manuscript.pdf} & Done \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{Dataset and machine learning}
+\subsection{Dataset}
+We use the public \textbf{IBM HR Analytics Employee Attrition \& Performance} dataset from Kaggle
+(\url{https://www.kaggle.com/datasets/pavansubhasht/ibm-hr-analytics-attrition-dataset}):
+1,470 employees, 35 columns, 237 leavers (16.1\%), no missing values and no duplicates.
+The file, \texttt{dataset/data\_dictionary.md} (every column explained) and
+\texttt{dataset/preprocessing/preprocess.py} are in the repository.
+
+\subsection{Preprocessing and feature engineering}
+\begin{enumerate}
+  \item \textbf{Validation:} 35 columns, no missing values, no duplicates, valid labels. Training stops if a rule is broken.
+  \item \textbf{Cleaning:} 3 columns with one value for everyone (\texttt{EmployeeCount}, \texttt{Over18},
+        \texttt{StandardHours}) and the ID are removed, leaving \textbf{30 input features}.
+  \item \textbf{Feature engineering:} 7 new features: TenureRatio, PromotionGap, IncomePerLevel,
+        SatisfactionIndex, JobHopRate, ManagerStability, LogIncome.
+  \item \textbf{80/20 split:} 1,176 training rows and 294 test rows, stratified, seed 42.
+  \item \textbf{Scaling and one-hot encoding} inside the scikit-learn pipeline, learned from the training data only.
+  \item \textbf{Valid ranges:} the API rejects values outside the dataset ranges (e.g.\ Age 18--60,
+        MonthlyIncome 1,009--19,999, survey scores 1--4), and the form shows each range (Fig.~\ref{fig:risk}).
+\end{enumerate}
+
+\subsection{Models and over-fitting control}
+Four models were trained with 5-fold cross-validation. A model may only win if its validation accuracy is
+at least 75\%, it beats the ``everyone stays'' baseline, and the gap between training and validation
+accuracy is at most 5 points. The simplest eligible model wins. Before release, four quality gates must pass.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model & CV AUC & CV accuracy & CV gap & Test accuracy & Test AUC\\
+\midrule
+\textbf{Logistic Regression (champion)} & \textbf{0.846} & \textbf{89.7\%} & 1.7 & \textbf{86.7\%} & \textbf{0.822}\\
+Decision Tree & 0.725 & 84.4\% & 2.7 & 83.0\% & 0.763\\
+Random Forest & 0.819 & 86.5\% & 2.5 & 83.3\% & 0.775\\
+Gradient Boosting & 0.831 & 87.8\% & 2.4 & 85.4\% & 0.795\\
+\bottomrule
+\end{tabular}
+\caption{Model comparison. Test accuracy of the champion: 86.7\% (above 75\%), train--test gap 4.5 points (no over-fitting), all gates passed.}
+\end{table}
+
+\subsection{Novelty: Keep-or-Replace Budget Planner}
+For each employee the planner compares a retention package (10\% of salary) with the loss it prevents
+(risk $\times$ effectiveness $\times$ replacement cost). The packages that pay for themselves form
+\textbf{Pot 1}. \textbf{Pot 2} is a hiring reserve, $\mu + z\sigma$, that is enough in 90\% of years.
+On the 294 test employees the plan keeps 14 people and asks for \textbf{\$1,737,410} instead of \$1,752,915
+for the reserve alone. The reserve covered the real cost (\$1,580,781). A naive flat-rate reserve would ask for \$3,255,626.
+
+% ------------------------------------------------------------------
+\section{System architecture}
+\begin{figure}[H]\centering
+\resizebox{0.95\textwidth}{!}{\input{../paper/figures/architecture.tex}}
+\caption{Three containers in one Docker Compose project on the bridge network \texttt{certihr-net}.}
+\end{figure}
+\begin{itemize}
+  \item \textbf{frontend}: Angular 21 app served by Nginx on port 80. It forwards \texttt{/api} to the backend.
+  \item \textbf{backend-php}: PHP 8.3 REST API on port 8080 (login, records, validation, planner, SQLite on a volume).
+  \item \textbf{ml-service}: Python, Flask and scikit-learn on internal port 5000 (not public).
+\end{itemize}
+
+% ------------------------------------------------------------------
+\section{Module 1: GitHub and CI pipelines}
+The repository uses \texttt{main} (release), \texttt{develop} (integration) and one \texttt{feature/*}
+branch per part, merged with merge commits so the history is visible (Fig.~\ref{fig:branches}).
+\texttt{.gitignore} keeps \texttt{.env}, keys, \texttt{node\_modules} and \texttt{vendor} out of git;
+\texttt{.env.example} documents every setting.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\textwidth}{@{}p{3cm}p{3.2cm}X@{}}
+\toprule
+Workflow & Runs when & Steps\\
+\midrule
+backend-ci.yml & \texttt{backend-php/**} changes & setup PHP 8.3, \texttt{composer install}, \texttt{php -l}, PHPStan level 5, PHPUnit (31 tests), upload JUnit report + package\\
+frontend-ci.yml & \texttt{frontend/**} changes & Node 22, \texttt{npm ci}, ESLint, type check, Vitest (9 tests), production build, upload \texttt{dist}\\
+integration-e2e.yml & every push to \texttt{main}/\texttt{develop} & ML pytest, \texttt{docker compose up --build}, wait healthy, 33 E2E checks, Ansible twice, logs on failure, deploy job (\texttt{needs: e2e})\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\shot{11-github-branches.jpg}{GitHub branches: \texttt{main}, \texttt{develop} and seven \texttt{feature/*} branches.\label{fig:branches}}
+\shot{09-github-actions.jpg}{GitHub Actions: all workflow runs green.}
+\shot{10-integration-e2e-run.jpg}{integration-e2e run: ML tests $\rightarrow$ Compose + E2E $\rightarrow$ deploy (deploy only after E2E passes).}
+
+% ------------------------------------------------------------------
+\section{Module 2: Docker and Docker Compose}
+Every service has its own \texttt{Dockerfile} and \texttt{.dockerignore}. The PHP image installs
+Composer packages in a build stage, and the Angular image builds with Node and ships only Nginx plus the static files.
+Images are tagged with the semantic version and \texttt{latest}:
+\begin{lstlisting}
+certihr/frontend      v1.0.0 / latest    74.2MB
+certihr/ml-service    v1.0.0 / latest    664MB
+certihr/backend-php   v1.0.0 / latest    713MB
+\end{lstlisting}
+One command builds and starts the whole platform: \texttt{docker compose up -d --build}.
+\begin{lstlisting}
+NAME                  IMAGE                        STATUS
+certihr-backend-php   certihr/backend-php:v1.0.0   Up (healthy)   0.0.0.0:8080->80/tcp
+certihr-frontend      certihr/frontend:v1.0.0      Up (healthy)   0.0.0.0:80->80/tcp
+certihr-ml-service    certihr/ml-service:v1.0.0    Up (healthy)   5000/tcp
+network certihr_certihr-net  driver=bridge
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\section{Module 3: REST API, CORS and end-to-end tests}
+The PHP API offers \texttt{/api/health}, \texttt{/auth/register}, \texttt{/auth/login}, \texttt{/employees}
+(list, filter, create), \texttt{/employees/\{id\}} (details, delete), \texttt{/predict}, \texttt{/predictions},
+\texttt{/plan}, \texttt{/batch}, \texttt{/analytics/departments}, \texttt{/report} and \texttt{/system}.
+CORS allows only the origins in \texttt{CORS\_ALLOWED\_ORIGINS}, and preflight requests get HTTP 204.
+\texttt{tests/e2e/test\_e2e.py} tests the running containers. The result was \textbf{33 passed, 0 failed}:
+\begin{lstlisting}
+1. Frontend and service health        3 PASS     6. Result submission and history    4 PASS
+2. CORS between browser and API       3 PASS     7. Retention budget planner          4 PASS
+3. User registration and login        6 PASS     8. Team analytics, batch and drift   2 PASS
+4. Employee records and details       5 PASS     9. Model info + 10. Logout          3 PASS
+5. Research inference (model)         3 PASS     -----------------------------------------
+                                                 33 passed, 0 failed
+\end{lstlisting}
+
+% ------------------------------------------------------------------
+\section{Module 4: AWS EC2 deployment}\label{sec:aws}
+The server was created from AWS CloudShell with \texttt{deploy/aws-launch.sh}:
+\begin{itemize}
+  \item a free-tier Ubuntu Server 24.04 instance (\texttt{certihr-server}) with a 20 GB disk;
+  \item the SSH key pair \texttt{certihr-key} (the private key stays on the developer's PC);
+  \item the security group \texttt{certihr-sg}: 22 (SSH), 80 (web), 443 (HTTPS), 8080 (API);
+  \item on first boot, \texttt{deploy/ec2-setup.sh} installs Docker Engine and Docker Compose, clones the
+        repository, writes \texttt{.env} with the public IP for CORS and runs \texttt{docker compose up -d --build}.
+\end{itemize}
+Public URL: \awsip.
+\IfFileExists{aws-evidence.tex}{\input{aws-evidence.tex}}{}
+
+% ------------------------------------------------------------------
+\section{Module 5: Ansible and research paper}
+\texttt{ansible/inventory.ini} lists the three containers with \texttt{ansible\_connection=community.docker.docker}.
+\texttt{ansible/install\_monitoring.yml} finds the package manager (apt or apk), installs \texttt{curl} and
+\texttt{htop} only if they are missing, checks that both run and prints their versions. Two runs prove that it is idempotent:
+\begin{lstlisting}
+Run 1  certihr-backend-php : ok=4  changed=1  failed=0
+       certihr-frontend    : ok=4  changed=1  failed=0
+       certihr-ml-service  : ok=4  changed=1  failed=0
+Run 2  certihr-backend-php : ok=4  changed=0  failed=0
+       certihr-frontend    : ok=4  changed=0  failed=0
+       certihr-ml-service  : ok=4  changed=0  failed=0
+\end{lstlisting}
+The research paper is written in the IEEE conference template (\texttt{paper/main.tex}, compiled as
+\texttt{paper/Journal\_Manuscript.pdf}). It includes the section ``System Architecture, DevOps Pipeline \&
+Reproducibility'' and diagrams in draw.io style.
+
+% ------------------------------------------------------------------
+\section{Application screenshots}
+\shot{02-employees.jpg}{Employee Intelligence: searchable records with live model risk.}
+\shot{03-employee-profile.jpg}{Employee profile: risk gauge, keep-or-replace advice and main risk factors.}
+\begin{figure}[H]\centering\includegraphics[width=0.92\textwidth]{screenshots/04-risk-analysis.jpg}
+\caption{Attrition Risk Analysis: 30 inputs with valid ranges, prediction and advice.}\label{fig:risk}\end{figure}
+\shot{05-budget-planner.jpg}{Retention Budget Planner (novelty): Pot 1 + Pot 2 and the smallest total.}
+\shot{06-team-analytics.jpg}{Team Analytics: department comparison and team CSV scan.}
+\shot{07-model-performance.jpg}{Model Performance: four models, selection rule and quality gates.}
+\shot{08-devops-health.jpg}{DevOps \& System Health: live container status and deployment details.}
+
+% ------------------------------------------------------------------
+\section{Testing summary}
+\begin{table}[H]\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Test & Tool & Result\\
+\midrule
+ML service & pytest & 5 passed\\
+PHP syntax / static analysis & php -l / PHPStan level 5 & no errors\\
+PHP unit and route tests & PHPUnit & 31 tests, 124 assertions\\
+Frontend lint / types & ESLint / tsc & 0 problems\\
+Frontend unit tests & Vitest & 9 passed\\
+End-to-end & Python script on Docker Compose & 33 passed, 0 failed\\
+Configuration & Ansible (2 runs) & changed=1, then changed=0\\
+CI/CD & GitHub Actions (3 workflows) & all green\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------
+\section{How to run}
+\begin{lstlisting}
+git clone https://github.com/231998-Laiba/certihr-devops-capstone.git
+cd certihr-devops-capstone
+cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
+docker compose up -d --build      # builds and starts the 3 containers
+docker compose ps                 # all healthy
+python tests/e2e/test_e2e.py      # 33 end-to-end checks
+\end{lstlisting}
+Open \texttt{http://localhost/}, create an account and sign in.
+
+% ------------------------------------------------------------------
+\section{Conclusion}
+CertiHR predicts employee attrition with an accurate model that is not over-fitted (86.7\% test accuracy,
+4.5-point gap) and turns the predictions into a clear budget with the Keep-or-Replace planner. All five
+DevOps modules are implemented and tested: GitHub with CI, Docker and Compose, API with E2E tests,
+AWS EC2 hosting and Ansible. The IBM dataset is fictional, so the results demonstrate the method rather
+than a real company.
+
+\subsection*{Cleaning up AWS}
+After grading, run \texttt{deploy/aws-cleanup.sh} in CloudShell. It terminates the instance (the disk is
+deleted with it) and removes the security group and key pair. The account itself can then be closed
+under \emph{Account $\rightarrow$ Close account}.
+
+\end{document}
