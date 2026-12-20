@@ -18,7 +18,7 @@
 \input{figures/drawio-style.tex}   % draw.io colours and box styles for all diagrams
 
 % ---- values that are filled in after the AWS deployment ----
-\newcommand{\awsurl}{\texttt{http://<EC2-public-IP>/}}
+\newcommand{\awsurl}{\url{http://16.178.87.234/}}
 \newcommand{\repourl}{\url{https://github.com/231998-Laiba/certihr-devops-capstone}}
 
 \begin{document}
@@ -416,7 +416,7 @@ Doing nothing (reserve only) & \$1,752,915 \\
 \subsection{DevOps results}
 All automated checks passed on the final version: 5 ML tests, PHP lint and PHPStan without errors,
 31 PHPUnit tests (124 assertions), ESLint and the type check without problems, 9 frontend unit tests,
-and 33 of 33 E2E checks. The images are 74\,MB (frontend), 664\,MB (ML service) and 713\,MB (backend).
+and 33 of 33 E2E checks, both on the developer PC and against the public EC2 address (t3.small, Ubuntu 24.04, Sydney region), where the first boot installed Docker and started all containers in about 7 minutes. The images are 74\,MB (frontend), 664\,MB (ML service) and 713\,MB (backend).
 The Ansible playbook changed each container once and nothing on the second run.
 
 % =====================================================================
