@@ -1,0 +1,417 @@
+{
+  "project": "CertiHR - Attrition prediction with Keep-or-Replace budget planning",
+  "version": "20261220170113",
+  "trained_at": "2026-12-20T17:01:13+00:00",
+  "data": {
+    "rows": 1470,
+    "columns": 35,
+    "missing": 0,
+    "duplicates": 0,
+    "left": 237,
+    "stayed": 1233,
+    "sha256": "df7985d643392e2a09fd66a1833d9bb1fc4a6525ffd3934cb61926b4590201e2"
+  },
+  "split": {
+    "train": 1176,
+    "test": 294,
+    "test_size": 0.2,
+    "seed": 42,
+    "stratified": true
+  },
+  "features": {
+    "raw_inputs": [
+      "Age",
+      "BusinessTravel",
+      "DailyRate",
+      "Department",
+      "DistanceFromHome",
+      "Education",
+      "EducationField",
+      "EnvironmentSatisfaction",
+      "Gender",
+      "HourlyRate",
+      "JobInvolvement",
+      "JobLevel",
+      "JobRole",
+      "JobSatisfaction",
+      "MaritalStatus",
+      "MonthlyIncome",
+      "MonthlyRate",
+      "NumCompaniesWorked",
+      "OverTime",
+      "PercentSalaryHike",
+      "PerformanceRating",
+      "RelationshipSatisfaction",
+      "StockOptionLevel",
+      "TotalWorkingYears",
+      "TrainingTimesLastYear",
+      "WorkLifeBalance",
+      "YearsAtCompany",
+      "YearsInCurrentRole",
+      "YearsSinceLastPromotion",
+      "YearsWithCurrManager"
+    ],
+    "dropped": [
+      "EmployeeCount",
+      "Over18",
+      "StandardHours",
+      "EmployeeNumber"
+    ],
+    "engineered": [
+      "TenureRatio",
+      "PromotionGap",
+      "IncomePerLevel",
+      "SatisfactionIndex",
+      "JobHopRate",
+      "ManagerStability",
+      "LogIncome"
+    ],
+    "categorical": [
+      "BusinessTravel",
+      "Department",
+      "EducationField",
+      "Gender",
+      "JobRole",
+      "MaritalStatus",
+      "OverTime"
+    ],
+    "numeric_after_fe": [
+      "Age",
+      "DailyRate",
+      "DistanceFromHome",
+      "Education",
+      "EnvironmentSatisfaction",
+      "HourlyRate",
+      "JobInvolvement",
+      "JobLevel",
+      "JobSatisfaction",
+      "MonthlyIncome",
+      "MonthlyRate",
+      "NumCompaniesWorked",
+      "PercentSalaryHike",
+      "PerformanceRating",
+      "RelationshipSatisfaction",
+      "StockOptionLevel",
+      "TotalWorkingYears",
+      "TrainingTimesLastYear",
+      "WorkLifeBalance",
+      "YearsAtCompany",
+      "YearsInCurrentRole",
+      "YearsSinceLastPromotion",
+      "YearsWithCurrManager",
+      "TenureRatio",
+      "PromotionGap",
+      "IncomePerLevel",
+      "SatisfactionIndex",
+      "JobHopRate",
+      "ManagerStability",
+      "LogIncome"
+    ],
+    "model_inputs_after_one_hot": 58
+  },
+  "selection": {
+    "rule": "Eligible: CV ROC-AUC within 1 standard error of the best, CV accuracy >= 75% and above the majority baseline, and CV overfitting gap (train - validation accuracy) <= 5 points. Champion: the simplest eligible model (LR < Decision Tree < Random Forest < Gradient Boosting). The test set is never used for selection.",
+    "best_cv_model": "Logistic Regression",
+    "standard_error": 0.0113,
+    "eligible": [
+      "Logistic Regression"
+    ],
+    "champion": "Logistic Regression"
+  },
+  "models": [
+    {
+      "model": "Logistic Regression",
+      "params": {
+        "C": 1.0,
+        "l1_ratio": 0.0
+      },
+      "cv_auc": 0.8458,
+      "cv_auc_std": 0.0253,
+      "cv_accuracy": 0.8971,
+      "cv_gap": 0.017,
+      "train_accuracy": 0.9124,
+      "test": {
+        "accuracy": 0.8673,
+        "roc_auc": 0.8223,
+        "precision": 0.6667,
+        "recall": 0.3404,
+        "f1": 0.4507,
+        "weighted_f1": 0.8488,
+        "mcc": 0.4123,
+        "brier": 0.0966,
+        "predicted_leavers": 43.7,
+        "actual_leavers": 47,
+        "confusion_matrix": [
+          [
+            239,
+            8
+          ],
+          [
+            31,
+            16
+          ]
+        ]
+      },
+      "test_gap": 0.0451,
+      "eligible": true,
+      "champion": true
+    },
+    {
+      "model": "Decision Tree",
+      "params": {
+        "max_depth": 4,
+        "min_samples_leaf": 20
+      },
+      "cv_auc": 0.7246,
+      "cv_auc_std": 0.0242,
+      "cv_accuracy": 0.8435,
+      "cv_gap": 0.027,
+      "train_accuracy": 0.8707,
+      "test": {
+        "accuracy": 0.8299,
+        "roc_auc": 0.7628,
+        "precision": 0.4118,
+        "recall": 0.1489,
+        "f1": 0.2188,
+        "weighted_f1": 0.7949,
+        "mcc": 0.1703,
+        "brier": 0.1273,
+        "predicted_leavers": 47.8,
+        "actual_leavers": 47,
+        "confusion_matrix": [
+          [
+            237,
+            10
+          ],
+          [
+            40,
+            7
+          ]
+        ]
+      },
+      "test_gap": 0.0408,
+      "eligible": false,
+      "champion": false
+    },
+    {
+      "model": "Random Forest",
+      "params": {
+        "max_depth": 6,
+        "min_samples_leaf": 5
+      },
+      "cv_auc": 0.8193,
+      "cv_auc_std": 0.0193,
+      "cv_accuracy": 0.8648,
+      "cv_gap": 0.0251,
+      "train_accuracy": 0.8861,
+      "test": {
+        "accuracy": 0.8333,
+        "roc_auc": 0.7754,
+        "precision": 0.375,
+        "recall": 0.0638,
+        "f1": 0.1091,
+        "weighted_f1": 0.7803,
+        "mcc": 0.0982,
+        "brier": 0.1153,
+        "predicted_leavers": 48.5,
+        "actual_leavers": 47,
+        "confusion_matrix": [
+          [
+            242,
+            5
+          ],
+          [
+            44,
+            3
+          ]
+        ]
+      },
+      "test_gap": 0.0528,
+      "eligible": false,
+      "champion": false
+    },
+    {
+      "model": "Gradient Boosting",
+      "params": {
+        "learning_rate": 0.05,
+        "max_depth": 2,
+        "n_estimators": 100
+      },
+      "cv_auc": 0.8313,
+      "cv_auc_std": 0.0187,
+      "cv_accuracy": 0.8784,
+      "cv_gap": 0.024,
+      "train_accuracy": 0.9022,
+      "test": {
+        "accuracy": 0.8537,
+        "roc_auc": 0.7945,
+        "precision": 0.625,
+        "recall": 0.2128,
+        "f1": 0.3175,
+        "weighted_f1": 0.8221,
+        "mcc": 0.3045,
+        "brier": 0.1093,
+        "predicted_leavers": 46.0,
+        "actual_leavers": 47,
+        "confusion_matrix": [
+          [
+            241,
+            6
+          ],
+          [
+            37,
+            10
+          ]
+        ]
+      },
+      "test_gap": 0.0485,
+      "eligible": false,
+      "champion": false
+    }
+  ],
+  "champion": "Logistic Regression",
+  "baseline_accuracy": 0.8401,
+  "champion_test": {
+    "accuracy": 0.8673,
+    "roc_auc": 0.8223,
+    "precision": 0.6667,
+    "recall": 0.3404,
+    "f1": 0.4507,
+    "weighted_f1": 0.8488,
+    "mcc": 0.4123,
+    "brier": 0.0966,
+    "predicted_leavers": 43.7,
+    "actual_leavers": 47,
+    "confusion_matrix": [
+      [
+        239,
+        8
+      ],
+      [
+        31,
+        16
+      ]
+    ]
+  },
+  "champion_ci_accuracy": [
+    0.8265,
+    0.9082
+  ],
+  "gates": {
+    "thresholds": {
+      "min_test_accuracy": 0.75,
+      "max_overfit_gap": 0.05,
+      "min_beats_baseline": 0.0,
+      "max_leaver_count_error": 0.25
+    },
+    "passed": {
+      "min_test_accuracy": true,
+      "max_overfit_gap": true,
+      "min_beats_baseline": true,
+      "max_leaver_count_error": true
+    },
+    "all_passed": true,
+    "leaver_count_error": 0.0693
+  },
+  "budget": {
+    "settings": {
+      "replacement_share_by_level": {
+        "1": 0.5,
+        "2": 0.5,
+        "3": 0.75,
+        "4": 1.0,
+        "5": 1.0
+      },
+      "package_share": 0.1,
+      "effectiveness": 0.3,
+      "confidence": 0.9
+    },
+    "test_check": {
+      "expected_replacement_cost": 1387479,
+      "sd": 285141,
+      "reserve_90": 1752915,
+      "monte_carlo_90": 1770487,
+      "normal_vs_mc_error": 0.0099,
+      "actual_replacement_cost": 1580781,
+      "reserve_covers_actual": true,
+      "coverage_by_confidence": {
+        "0.8": 0.603,
+        "0.9": 0.685,
+        "0.95": 0.817
+      },
+      "flat_rate_reserve_90": 3255626,
+      "predicted_leavers": 43.7,
+      "actual_leavers": 47
+    },
+    "cv_fold_checks": [
+      {
+        "reserve_90": 1547485,
+        "actual": 1171749,
+        "covered": true
+      },
+      {
+        "reserve_90": 1600883,
+        "actual": 1449615,
+        "covered": true
+      },
+      {
+        "reserve_90": 1983022,
+        "actual": 1319550,
+        "covered": true
+      },
+      {
+        "reserve_90": 1928075,
+        "actual": 1434411,
+        "covered": true
+      },
+      {
+        "reserve_90": 1728532,
+        "actual": 1730853,
+        "covered": false
+      }
+    ],
+    "demo_plan": {
+      "employees": 14,
+      "keep_pot": 60251,
+      "reserve_pot": 1677159,
+      "total": 1737410,
+      "do_nothing_total": 1752915
+    },
+    "sensitivity": [
+      {
+        "effectiveness": 0.1,
+        "employees": 0,
+        "keep_pot": 0,
+        "reserve_pot": 1752915,
+        "total": 1752915,
+        "saving_vs_do_nothing": 0
+      },
+      {
+        "effectiveness": 0.2,
+        "employees": 1,
+        "keep_pot": 10913,
+        "reserve_pot": 1740820,
+        "total": 1751733,
+        "saving_vs_do_nothing": 1183
+      },
+      {
+        "effectiveness": 0.3,
+        "employees": 14,
+        "keep_pot": 60251,
+        "reserve_pot": 1677159,
+        "total": 1737410,
+        "saving_vs_do_nothing": 15505
+      },
+      {
+        "effectiveness": 0.5,
+        "employees": 38,
+        "keep_pot": 167256,
+        "reserve_pot": 1480825,
+        "total": 1648081,
+        "saving_vs_do_nothing": 104834
+      }
+    ]
+  },
+  "parity_max_diff": 0.0,
+  "seconds": 33.7
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "version": "20261214101142",
+    "trained_at": "2026-12-14T10:11:42+00:00",
+    "champion": "Logistic Regression",
+    "data_sha256": "df7985d643392e2a",
+    "test_accuracy": 0.8673,
+    "test_auc": 0.8223,
+    "overfit_gap": 0.0451,
+    "leaver_count_error": 0.0693,
+    "gates_passed": true,
+    "status": "archived"
+  },
+  {
+    "version": "20261220162723",
+    "trained_at": "2026-12-20T16:27:23+00:00",
+    "champion": "Logistic Regression",
+    "data_sha256": "df7985d643392e2a",
+    "test_accuracy": 0.8673,
+    "test_auc": 0.8223,
+    "overfit_gap": 0.0451,
+    "leaver_count_error": 0.0693,
+    "gates_passed": true,
+    "status": "archived"
+  },
+  {
+    "version": "20261220170113",
+    "trained_at": "2026-12-20T17:01:13+00:00",
+    "champion": "Logistic Regression",
+    "data_sha256": "df7985d643392e2a",
+    "test_accuracy": 0.8673,
+    "test_auc": 0.8223,
+    "overfit_gap": 0.0451,
+    "leaver_count_error": 0.0693,
+    "gates_passed": true,
+    "status": "production"
+  }
+]
