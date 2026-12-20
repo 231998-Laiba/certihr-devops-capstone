@@ -1,0 +1,6 @@
+# PHPStan static analysis: finds type errors and bugs without running the code
+parameters:
+    level: 5            # 0 = loose ... 10 = strictest; 5 checks types of calls and return values
+    paths:
+        - src
+        - public
