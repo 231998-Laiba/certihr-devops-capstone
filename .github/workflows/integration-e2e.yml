@@ -1,0 +1,118 @@
+# Pipeline 3 of 3: combined integration + end-to-end quality gate.
+# Builds and starts ALL containers with Docker Compose and tests the complete journey
+# (browser route -> Nginx -> PHP API -> Python ML service). Deployment to AWS EC2 runs ONLY if this passes.
+name: integration-e2e
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  workflow_dispatch: {}                         # allows a manual run from the Actions tab
+
+jobs:
+  research-model:
+    name: ML service tests (model reproduces training results)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the ML image
+        run: docker build -t certihr/ml-service:ci ml-service
+      - name: Run pytest inside the image (same library versions as production)
+        run: docker run --rm certihr/ml-service:ci python -m pytest -q
+
+  e2e:
+    name: Docker Compose stack + E2E tests
+    needs: research-model
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Create .env from the template (no secrets needed for CI)
+        run: |
+          cp .env.example .env
+          echo "IMAGE_TAG=v1.0.0" >> .env
+          echo "GIT_COMMIT=${GITHUB_SHA::7}" >> .env
+
+      - name: Build and start all services (single command)
+        run: docker compose up -d --build
+
+      - name: Show running containers
+        run: docker compose ps
+
+      - name: Wait until every container is healthy
+        run: |
+          for i in $(seq 1 40); do
+            unhealthy=$(docker compose ps --format '{{.Health}}' | grep -vcx healthy || true)
+            [ "$unhealthy" = "0" ] && echo "all healthy" && exit 0
+            sleep 3
+          done
+          docker compose ps; exit 1
+
+      - name: Run end-to-end tests (fails the pipeline on any failed assertion)
+        run: python3 tests/e2e/test_e2e.py | tee e2e-report.txt; exit ${PIPESTATUS[0]}
+
+      - name: Ansible - install and verify curl + htop in every running container (run twice = idempotency check)
+        run: |
+          docker build -t certihr/ansible-control ansible
+          run_playbook() {
+            docker run --rm -e ANSIBLE_CONFIG=/ansible/ansible.cfg \
+              -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/ansible:/ansible" \
+              certihr/ansible-control -i inventory.ini install_monitoring.yml
+          }
+          run_playbook | tee ansible-report.txt
+          run_playbook > second-run.txt; cat second-run.txt >> ansible-report.txt
+          if grep -E "changed=[1-9]|failed=[1-9]|unreachable=[1-9]" second-run.txt; then echo "second run was not idempotent"; exit 1; fi
+
+      - name: Save logs when something failed
+        if: failure()
+        run: docker compose logs --no-color > compose-logs.txt
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-e2e-reports
+          path: |
+            e2e-report.txt
+            ansible-report.txt
+            compose-logs.txt
+          if-no-files-found: ignore
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
+
+  deploy:
+    name: Deploy to AWS EC2 (only after a green E2E run on main)
+    needs: e2e                                  # BLOCKED if any E2E assertion failed
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check that the EC2 secrets are configured
+        id: secrets
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+        run: |
+          if [ -z "$EC2_HOST" ]; then
+            echo "EC2 secrets are not set yet - skipping deployment (see docs/aws-ec2-deployment.md)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pull the new code on EC2 and restart the stack over SSH
+        if: steps.secrets.outputs.ready == 'true'
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ${{ secrets.EC2_USER }}
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            cd ~/semester-research-devops
+            git pull --ff-only origin main
+            docker compose up -d --build
+            docker compose ps
+            curl -fs http://localhost/api/health

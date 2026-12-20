@@ -1,0 +1,13 @@
+# docker compose ps  (2026-12-20T17:23:44Z)
+NAME                  IMAGE                        COMMAND                  SERVICE       CREATED              STATUS                        PORTS
+certihr-backend-php   certihr/backend-php:v1.0.0   "docker-php-entrypoi…"   backend-php   About a minute ago   Up About a minute (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+certihr-frontend      certihr/frontend:v1.0.0      "/docker-entrypoint.…"   frontend      About a minute ago   Up About a minute (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp
+certihr-ml-service    certihr/ml-service:v1.0.0    "gunicorn --bind 0.0…"   ml-service    About a minute ago   Up About a minute (healthy)   5000/tcp
+
+REPOSITORY                                 TAG          SIZE
+certihr/frontend                           latest       74.2MB
+certihr/frontend                           v1.0.0       74.2MB
+certihr/ml-service                         latest       664MB
+certihr/ml-service                         v1.0.0       664MB
+certihr/backend-php                        latest       713MB
+certihr/backend-php                        v1.0.0       713MB
