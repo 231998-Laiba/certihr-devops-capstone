@@ -20,7 +20,7 @@ jobs:
         working-directory: backend-php          # every command runs inside the backend folder
     steps:
       - name: Check out the code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Set up PHP 8.3 with Composer and the SQLite extension
         uses: shivammathur/setup-php@v2
@@ -57,7 +57,7 @@ jobs:
 
       - name: Upload artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: backend-php-build
           path: |

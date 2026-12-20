@@ -25,3 +25,7 @@ paper/*.synctex.gz
 Thumbs.db
 .vscode/
 .idea/
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
